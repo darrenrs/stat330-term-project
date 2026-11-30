@@ -154,6 +154,70 @@ A limitation motivating further analysis is the model's linear representation of
 
 **Planned analysis:** Replace participation percentage with its logarithm and compare the resulting model with the baseline. We will examine whether the transformation changes the estimated associations and improves the model's residual patterns.
 
+```{r}
+#| label: log-model
+
+library(lmtest)
+
+sat_model_log <- lm(
+  sat_math_score ~ average_math_gpa + log(sat_taker_percentage) + region,
+  data = model_data
+)
+
+summary(sat_model_log)
+confint(sat_model_log, "average_math_gpa")
+```
+
+```{r}
+#| label: log-model-compare
+
+# Assumption checks, same tests as in class
+shapiro.test(resid(sat_model))
+shapiro.test(resid(sat_model_log))
+bptest(sat_model)
+bptest(sat_model_log)
+
+# Measures of fit. Only a predictor was transformed, so RMSE is directly comparable.
+tibble(
+  model = c("Linear participation", "log(participation)"),
+  adj_r2 = c(summary(sat_model)$adj.r.squared,
+             summary(sat_model_log)$adj.r.squared),
+  rmse = c(summary(sat_model)$sigma, summary(sat_model_log)$sigma),
+  aic = c(AIC(sat_model), AIC(sat_model_log))
+)
+
+# Interpretation of the log coefficient: level-log model
+beta_log_part <- coef(sat_model_log)["log(sat_taker_percentage)"]
+c(
+  coefficient = unname(beta_log_part),
+  exact_10pct = unname(beta_log_part * log(1.10)),
+  approx_10pct = unname(beta_log_part * 0.10)
+)
+```
+
+```{r}
+#| label: fig-log-residuals
+#| fig-width: 9
+#| fig-height: 4
+#| fig-alt: "Two scatterplots of residuals versus fitted values, one for the model with linear participation and one for the model with log participation, each with a smooth trend line."
+#| fig-cap: "Residuals versus fitted values for the baseline (linear participation) and log-participation models. A flatter trend line around zero indicates better linearity."
+
+bind_rows(
+  model_data |>
+    mutate(model = "Linear participation",
+           fitted = fitted(sat_model), residual = resid(sat_model)),
+  model_data |>
+    mutate(model = "log(participation)",
+           fitted = fitted(sat_model_log), residual = resid(sat_model_log))
+) |>
+  ggplot(aes(x = fitted, y = residual)) +
+  geom_point(alpha = 0.6) +
+  geom_hline(yintercept = 0, color = "#2f5f8f") +
+  geom_smooth(se = FALSE, color = "#9b3d2e") +
+  facet_wrap(~ model) +
+  labs(x = "Fitted SAT math score", y = "Residual")
+```
+
 <!-- Add the transformation model, diagnostic evidence, and interpretation here. -->
 
 ### How well does the model predict a held-out state?
