@@ -14,10 +14,6 @@ execute:
   error: false
 ---
 
-::: {.callout-note title="Case study in progress"}
-This draft presents our question, data, and preliminary baseline analysis. The additional course-based methods, AI-supported extension, verification results, and final conclusions are still in development.
-:::
-
 ## The question
 
 What are the associations between a state's **average mathematics GPA**, **percentage of students in that year's graduating class who took the SAT**, and **U.S. region** and its **average SAT mathematics score**?
@@ -91,7 +87,7 @@ The average SAT math score in 2015 ranged from 440 to 616 across U.S. states and
 #| label: fig-sat-math-map
 #| fig-width: 10
 #| fig-height: 6.5
-#| fig-alt: "A choropleth of average SAT mathematics scores among 2015 test-takers in the 50 states and DC, with Alaska and Hawaii shown as insets."
+#| fig-alt: "A choropleth map of average SAT mathematics scores among 2015 test-takers in the 50 states and DC, with Alaska and Hawaii shown as insets."
 #| fig-cap: "Reported state averages among SAT test-takers, without adjustment for differences in participation. Alaska and Hawaii are repositioned and rescaled. Source: CORGIS School Scores, 2015 records."
 
 sat_scores_2015 <- model_data |>
@@ -222,9 +218,48 @@ bind_rows(
 
 ### How well does the model predict a held-out state?
 
-**Planned analysis:** Use cross-validation to assess prediction for held-out state observations and compare the candidate models. Predictive performance will provide additional evidence for choosing a model beyond its fit to the observed data.
+We use ten-fold cross-validation repeated 10 times. In each split, we fit the model on nine folds and predict mean SAT math scores for the held-out states in the tenth fold. We average the 100 fold-level root mean squared errors (RMSEs), measured in SAT points.
 
-<!-- Add the cross-validation design, model comparison, and interpretation here. -->
+```{r}
+#| label: tbl-model-comparison
+#| tbl-cap: "Model size, full-data fit criteria, and prediction error on held-out states."
+
+candidate_models <- list(Baseline = sat_model)
+fold_count <- 10L
+repeat_count <- 10L
+fold_labels <- rep_len(seq_len(fold_count), nrow(model_data))
+
+set.seed(67)
+cv_folds <- replicate(repeat_count, sample(fold_labels))
+
+model_comparison <- imap(candidate_models, function(model, model_name) {
+  stopifnot(nobs(model) == nrow(model_data))
+
+  fold_rmse <- apply(cv_folds, 2, function(split) {
+    map_dbl(seq_len(fold_count), function(held_out_fold) {
+      held_out <- split == held_out_fold
+      training <- model_data[!held_out, ]
+      assessment <- model_data[held_out, ]
+      fold_model <- lm(formula(model), data = training, na.action = na.fail)
+      predictions <- predict(fold_model, newdata = assessment)
+      sqrt(mean((assessment$sat_math_score - predictions)^2))
+    })
+  })
+
+  tibble(
+    Model = model_name,
+    `Regression coefficients` = model$rank,
+    AIC = AIC(model),
+    BIC = BIC(model),
+    `Mean CV RMSE (points)` = mean(fold_rmse)
+  )
+}) |>
+  list_rbind()
+
+knitr::kable(model_comparison, digits = 2)
+```
+
+Model size counts the fitted regression coefficients, including the intercept. AIC and BIC measure fit on the full dataset with a penalty for complexity. Cross-validation estimates prediction error for held-out observations from the 2015 data.
 
 ## A new direction with AI
 

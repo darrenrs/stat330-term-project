@@ -8,3 +8,14 @@ Thumbs.db
 # Rendered website output (built by GitHub Actions).
 /docs/
 /portfolio/docs/
+
+# R files
+/index_files/
+/proposal_files/
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+*.Rproj
+.env
+.Renviron
