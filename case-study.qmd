@@ -16,9 +16,9 @@ execute:
 
 ## The question
 
-What are the associations between a state's **average mathematics GPA**, **percentage of students in that year's graduating class who took the SAT**, and **U.S. region** and its **average SAT mathematics score**?
+What are the associations between a state's **average SAT mathematics score** to **average mathematics GPA**, **percentage of students in that year's graduating class who took the SAT**, and **U.S. region**?
 
-Our intended audience is teachers, educational administrators, and policymakers in education. The question matters because it can inform the public about factors associated with math performance on a test with serious implications. Comparing state averages requires attention to who takes the SAT: participation ranges from a small fraction of a state's graduating class to all graduates.
+Our intended audience is teachers, educational administrators, and education polymakers. This question matters because it can inform the public about factors associated with math performance on one of the most important tests in the nation. Comparing state averages requires attention to who takes the SAT: participation ranges from a small fraction of a state's graduating class to all graduates.
 
 ### Data and scope
 
@@ -176,8 +176,10 @@ bptest(sat_model_log)
 # Measures of fit. Only a predictor was transformed, so RMSE is directly comparable.
 tibble(
   model = c("Linear participation", "log(participation)"),
-  adj_r2 = c(summary(sat_model)$adj.r.squared,
-             summary(sat_model_log)$adj.r.squared),
+  adj_r2 = c(
+    summary(sat_model)$adj.r.squared,
+    summary(sat_model_log)$adj.r.squared
+  ),
   rmse = c(summary(sat_model)$sigma, summary(sat_model_log)$sigma),
   aic = c(AIC(sat_model), AIC(sat_model_log))
 )
@@ -200,17 +202,23 @@ c(
 
 bind_rows(
   model_data |>
-    mutate(model = "Linear participation",
-           fitted = fitted(sat_model), residual = resid(sat_model)),
+    mutate(
+      model = "Linear participation",
+      fitted = fitted(sat_model),
+      residual = resid(sat_model)
+    ),
   model_data |>
-    mutate(model = "log(participation)",
-           fitted = fitted(sat_model_log), residual = resid(sat_model_log))
+    mutate(
+      model = "log(participation)",
+      fitted = fitted(sat_model_log),
+      residual = resid(sat_model_log)
+    )
 ) |>
   ggplot(aes(x = fitted, y = residual)) +
   geom_point(alpha = 0.6) +
   geom_hline(yintercept = 0, color = "#2f5f8f") +
   geom_smooth(se = FALSE, color = "#9b3d2e") +
-  facet_wrap(~ model) +
+  facet_wrap(~model) +
   labs(x = "Fitted SAT math score", y = "Residual")
 ```
 
