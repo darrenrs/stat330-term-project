@@ -222,7 +222,7 @@ bind_rows(
   labs(x = "Fitted SAT math score", y = "Residual")
 ```
 
-<!-- Add the transformation model, diagnostic evidence, and interpretation here. -->
+Since participation ranges from about 2% to 100%, a straight line might not describe the data well. A log lets each percent change in participation have the same effect, so we used a level-log model because SAT scores stay in points and participation is logged. The log(participation) coefficient is −25.6. Holding GPA and region constant, a 10% increase in participation is associated with about 2.4 fewer points in average SAT math score. The transformation compared to the baseline model has a similar fit, slightly favoring the baseline (RMSE 15.1 vs. 15.7, adjusted R² 0.899 vs. 0.890, AIC 429 vs. 434). The log model removes the mid-range wave in the Fitted vs Residual plot and shrinks the biggest residual, but adds a mild downward bend at the highest fitted values. It also makes the residuals closer to normal (Shapiro p = 0.07 to 0.52). Equal variance is fine in both. The GPA coefficient falls from 60.7 (95% CI 10.7 to 110.8) to 33.5 (CI −32.1 to 99.2), and the interval now includes zero. So the GPA association is not stable across how participation is modeled. Participation is the strongest and most consistent predictor in both models, and the South region is consistently lower than the Midwest.
 
 ### How well does the model predict a held-out state?
 
