@@ -44,6 +44,7 @@ jobs:
             any::tidyverse
             any::usmap
             any::lmtest
+            any::ranger
 
       - name: Set up Quarto
         uses: quarto-dev/quarto-actions/setup@v2

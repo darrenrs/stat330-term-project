@@ -277,6 +277,147 @@ The [AI-use record](ai-use.qmd) is the place for the proposed extension, substan
 
 <!-- Add the chosen extension and verified results here. Do not present planned checks as completed. -->
 
+```{r}
+#| label: cv-setup
+
+library(ranger)
+
+cv_preds <- function(k, reps, seed = 330) {
+  set.seed(seed)
+  map_dfr(seq_len(reps), function(r) {
+    folds <- sample(rep(seq_len(k), length.out = nrow(model_data)))
+    map_dfr(seq_len(k), function(f) {
+      train <- model_data[folds != f, ]
+      test  <- model_data[folds == f, ]
+
+      fit_base <- lm(
+        sat_math_score ~ average_math_gpa + sat_taker_percentage + region,
+        data = train
+      )
+      fit_log <- lm(
+        sat_math_score ~ average_math_gpa + log(sat_taker_percentage) + region,
+        data = train
+      )
+      fit_rf <- ranger(
+        sat_math_score ~ average_math_gpa + sat_taker_percentage + region,
+        data = train, num.trees = 500, seed = 1000 * r + f
+      )
+
+      tibble(
+        rep = r,
+        state_code = test$state_code,
+        actual = test$sat_math_score,
+        `Baseline (linear)` = as.numeric(predict(fit_base, test)),
+        `log(participation)` = as.numeric(predict(fit_log, test)),
+        `Random forest` = predict(fit_rf, data = test)$predictions
+      )
+    })
+  })
+}
+
+rmse <- function(actual, pred) sqrt(mean((actual - pred)^2))
+
+cv_long <- cv_preds(k = 5, reps = 20) |>
+  pivot_longer(
+    c(`Baseline (linear)`, `log(participation)`, `Random forest`),
+    names_to = "model", values_to = "pred"
+  )
+
+cv_by_rep <- cv_long |>
+  group_by(model, rep) |>
+  summarize(rmse = rmse(actual, pred), .groups = "drop")
+
+cv_summary <- cv_by_rep |>
+  group_by(model) |>
+  summarize(
+    mean_rmse = mean(rmse),
+    sd_across_repeats = sd(rmse),
+    .groups = "drop"
+  ) |>
+  arrange(mean_rmse)
+```
+
+```{r}
+#| label: tbl-cv
+#| tbl-cap: "Held-out prediction error (RMSE, in SAT points) from 5-fold cross-validation repeated 20 times. All three models use the same folds in each repeat."
+
+knitr::kable(cv_summary, digits = 2,
+             col.names = c("Model", "Mean RMSE", "SD across repeats"))
+```
+
+```{r}
+#| label: cv-paired
+
+# In how many of the 20 repeats does the forest beat the baseline?
+cv_by_rep |>
+  pivot_wider(names_from = model, values_from = rmse) |>
+  summarize(
+    forest_beats_baseline = mean(`Random forest` < `Baseline (linear)`),
+    forest_beats_log = mean(`Random forest` < `log(participation)`),
+    log_beats_baseline = mean(`log(participation)` < `Baseline (linear)`)
+  )
+```
+
+```{r}
+#| label: fig-pdp
+#| fig-width: 7
+#| fig-height: 4.5
+#| fig-alt: "Line chart of predicted average SAT math score against SAT participation percentage, comparing the log-participation regression and the random forest."
+#| fig-cap: "Partial dependence of predicted SAT math score on participation, averaging over each state's GPA and region. The curves compare the shape learned by the log regression and by the random forest."
+
+rf_full <- ranger(
+  sat_math_score ~ average_math_gpa + sat_taker_percentage + region,
+  data = model_data, num.trees = 500, seed = 330,
+  importance = "permutation"
+)
+
+grid <- seq(min(model_data$sat_taker_percentage),
+            max(model_data$sat_taker_percentage), length.out = 60)
+
+pd <- map_dfr(grid, function(g) {
+  d <- model_data |> mutate(sat_taker_percentage = g)
+  tibble(
+    participation = g,
+    `log(participation)` = mean(predict(sat_model_log, d)),
+    `Random forest` = mean(predict(rf_full, data = d)$predictions)
+  )
+}) |>
+  pivot_longer(-participation, names_to = "model", values_to = "predicted")
+
+ggplot(pd, aes(participation, predicted, color = model)) +
+  geom_line(linewidth = 1) +
+  labs(x = "SAT participation (%)", y = "Predicted average SAT math score",
+       color = NULL) +
+  theme(legend.position = "bottom")
+```
+
+```{r}
+#| label: check-1-loocv
+
+# Check 1: does my cross-validation code reproduce a known exact answer?
+# For a linear model, leave-one-out RMSE has a closed form using hat values.
+loo <- cv_preds(k = nrow(model_data), reps = 1) |>
+  summarize(code_rmse = rmse(actual, `Baseline (linear)`))
+
+analytic_rmse <- sqrt(mean((resid(sat_model) / (1 - hatvalues(sat_model)))^2))
+
+c(from_cv_code = loo$code_rmse, from_formula = analytic_rmse)
+```
+
+```{r}
+#| label: check-2-oob
+
+# Check 2: does the forest's built-in out-of-bag error agree with the CV error?
+# (OOB error comes from a different mechanism than my CV loop.)
+c(oob_rmse = sqrt(rf_full$prediction.error),
+  cv_rmse = cv_summary$mean_rmse[cv_summary$model == "Random forest"])
+
+# And do the forest's important predictors match the regression?
+sort(rf_full$variable.importance, decreasing = TRUE)
+```
+
+We used Claude to help implement a random forest as a comparator. Our regression models assume a specific form for participation, while a forest can find nonlinear or interaction patterns without assuming one. We evaluated it against the baseline and log models on the same repeated CV folds. From this we found that the forest had the highest held-out RMSE (18.4), compared with 17.6 for the log model and 16.7 for the baseline. The gaps are modest, about 1 to 2 points, so the simpler model predicts at least as well. This means that a more flexible model did not improve prediction for held-out states. We checked this work in two ways. First, leave-one-out RMSE from our cross-validation code matched the exact hat-value formula for the baseline (both 16.41). Second, the forest's out-of-bag RMSE (17.25) was similar to its cross-validation RMSE (18.40). With only 51 states, the sample is small for a flexible model.
+
 ## What this means so far
 
 Our preliminary baseline indicates a positive association between state average mathematics GPA and average SAT mathematics score after adjusting for participation and region. This finding concerns state averages among SAT test-takers; it does not show that increasing an individual student's GPA would cause an increase in their SAT score.
