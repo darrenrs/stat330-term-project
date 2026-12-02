@@ -57,7 +57,7 @@ jobs:
       - name: Check rendered pages
         shell: bash
         run: |
-          for page in index proposal case-study ai-use; do
+          for page in index proposal ai-use; do
             test -s "docs/${page}.html"
           done
 

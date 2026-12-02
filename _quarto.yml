@@ -4,7 +4,6 @@ project:
   render:
     - index.qmd
     - proposal.qmd
-    - case-study.qmd
     - ai-use.qmd
 
 website:
@@ -12,13 +11,11 @@ website:
   navbar:
     left:
       - href: index.qmd
-        text: Home
-      - href: proposal.qmd
-        text: Proposal
-      - href: case-study.qmd
-        text: Case Study
+        text: Main Study
       - href: ai-use.qmd
         text: AI Use
+      - href: proposal.qmd
+        text: Proposal
 
 format:
   html:
