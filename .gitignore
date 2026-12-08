@@ -5,6 +5,10 @@ Thumbs.db
 /.quarto/
 **/*.quarto_ipynb
 
+# Quarto/knitr render intermediates (exist only while a render is running).
+*.knit.md
+*.rmarkdown
+
 # Rendered website output (built by GitHub Actions).
 /docs/
 /portfolio/docs/

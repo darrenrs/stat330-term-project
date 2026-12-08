@@ -10,9 +10,10 @@ This is our work log for AI use in this project. Every claim and line of code in
 
 | Use | AI system | Date | Where it appears |
 |---|---|---|---|
-| Scraping 2015 SAT participation from College Board state reports | GPT-6.1 Sol | Early Nov 2026 | `data/sat_participation_2015.csv` |
-| R code for data preparation, baseline model, log model, residual plots | GPT-6.1 Sol [and/or Claude Opus 5.5: keep only what is true] | [DATE] | `index.qmd` |
-| **Required extension:** random forest comparator and cross-validation | Claude Sonnet 5.5 | [DATE] | `index.qmd`, cross-validation and random forest section |
+| Scraping 2015 SAT participation from College Board state reports | GPT-6.1 Sol | 2026-10-22 | `data/sat_participation_2015.csv` |
+| R code for data preparation, baseline model, log model, residual plots | GPT-6.1 Sol, Claude Sonnet 5.5 | 2026-11-05; 2026-11-30 | `index.qmd` |
+| **Required extension:** random forest comparator and cross-validation | Claude Sonnet 5.5 | 2026-11-30 | `index.qmd`, cross-validation and random forest section |
+| Validation of requirements/rubric | Claude Opus 5.5 | 2026-12-01--2026-12-08 | All |
 
 ## Required extension
 
@@ -45,33 +46,36 @@ I chose Option C from your earlier answer: a random forest as a comparator again
 
 I need R code that runs 5-fold cross-validation repeated 20 times, with the same fold assignments for the baseline, the log model and a ranger random forest (500 trees, same three predictors), and reports mean and SD of held-out RMSE for each model and then fits the forest on all 51 states and computes a partial dependence curve for participation to plot against the log model's curve.
 
-### Prompt 3: [e.g., partial dependence plot or verification, DATE]
+### Prompt 3: initially building our case study from our project proposal (November 5, GPT-6.1 Sol)
 
-> [PASTE THE EXACT PROMPT]
+> I will be working on the Case Study page. Can you construct it entirely based on our prose, or should I write it manually?
 
-[Add or delete prompt entries so every substantive prompt is included. If you no longer have an early prompt's exact text, say it is summarized, not quoted.]
+This prompt ended up creating what became our main `index.qmd` page, from the prose I had already written in our proposal. It created a template for the project page using our proposal, which we then significantly adapted to our needs as we actually did the project.
 
-### Earlier uses (data and baseline code, GPT-6.1 Sol, early Nov 2026)
+### Prompt 4: adding GitHub actions (November 5, GPT-6.1 Sol)
 
-> [PASTE OR SUMMARIZE THE SCRAPING PROMPT AND THE MAIN CODE-GENERATION PROMPTS]
+> When we both push, it will cause changes in the docs that could result in Merge Conflicts. I am already not wanting to have docs be directly committed - ideally it should be built and rendered in the backend. What do you think?
+
+This prompt caused me to choose to use GitHub Actions for deployment instead of a statically built `docs/` folder. It technically went against the rubric, so I talked to Dr. White and he allowed us to use GitHub Actions.
 
 ## What we accepted, changed, and rejected
 
 **Accepted or changed**
 
 - We merged cross-validation and the forest into one section and used the same folds for every model in each repeat so the RMSEs are directly comparable.
-- [ADD MORE: e.g., which AI suggestions you kept as written and which you edited]
+- We accepted the decision to use GitHub Actions instead of static content in `docs/` for deployment.
+- We changed the original layout of the diagrams and tables; more than four had been generated, and we needed to combine some to stay within four.
 
 **Rejected or corrected**
 
-- [ADD SPECIFIC EXAMPLES, e.g., a bug, wrong assumption, or suggestion you did not use, and what you did instead. If there truly were none, write "None."]
+- ...
 
 ## Verification
 
 We did not rely on another AI response. We ran two independent checks, both in `index.qmd`:
 
 1. **Known exact answer.** For a linear model, leave-one-out RMSE has a closed form using hat values. Our cross-validation code's leave-one-out RMSE for the baseline matched the formula ([VALUE] vs. [VALUE]), which rules out a bug in the cross-validation loop.
-2. **Separate mechanism.** The forest's out-of-bag RMSE ([VALUE]) was within about [DIFFERENCE] SAT points of its repeated-cross-validation RMSE ([VALUE]), so the estimate does not look like an artifact of our fold assignment.
+2. **Separate mechanism.** The forest's out-of-bag RMSE ([VALUE]) was within about [DIFFERENCE] SAT points of its repeated-cross-validation RMSE ([VALUE]), so the estimate is unlikely to be an artifact of our fold assignment.
 
 [OPTIONAL: any other check, such as the documentation page you consulted for `ranger`.]
 

@@ -253,14 +253,21 @@ b_log <- coef(sat_model_log)
 ci_base <- confint(sat_model)
 ci_log <- confint(sat_model_log)
 gpa_range <- range(model_data$average_math_gpa)
-vif_gpa <- 1 / (1 - summary(lm(
-  average_math_gpa ~ sat_taker_percentage + region,
-  data = model_data
-))$r.squared)
+vif_gpa <- 1 /
+  (1 -
+    summary(lm(
+      average_math_gpa ~ log(sat_taker_percentage) + region,
+      data = model_data
+    ))$r.squared)
 region_p <- anova(
   update(sat_model, . ~ . - region),
   sat_model
 )$`Pr(>F)`[2]
+region_p_log <- anova(
+  update(sat_model_log, . ~ . - region),
+  sat_model_log
+)$`Pr(>F)`[2]
+fmt_p <- function(p) ifelse(p < 0.001, "< 0.001", paste0("= ", fmt(p, 3)))
 rmse_train <- c(
   base = sqrt(mean(resid(sat_model)^2)),
   log = sqrt(mean(resid(sat_model_log)^2))
@@ -272,7 +279,7 @@ fmt(gpa_range[2])
 
 For the baseline model, holding other predictors constant, a 0.1-point higher average math GPA is associated with an estimated `r fmt(0.1 * b_base[['average_math_gpa']])` points higher average SAT math score (95% CI: `r fmt(0.1 * ci_base['average_math_gpa', 1])` to `r fmt(0.1 * ci_base['average_math_gpa', 2])`). We scale by 0.1 because state GPAs span only `r fmt(gpa_range[1])` to `r fmt(gpa_range[2])`. In the level-log model the estimate falls to `r fmt(0.1 * b_log[['average_math_gpa']])` points (95% CI: `r fmt(0.1 * ci_log['average_math_gpa', 1])` to `r fmt(0.1 * ci_log['average_math_gpa', 2])`), an interval that includes zero. This instability is related to multicollinearity: GPA is strongly correlated with participation (r=`r fmt(cor_gpa_part)`) and with log participation (r=`r fmt(cor_gpa_logpart)`), and its variance inflation factor is `r fmt(vif_gpa, 1)`.
 
-In both models, higher SAT participation is significantly associated with lower average scores: `r fmt(b_base[['sat_taker_percentage']])` points per percentage point in the baseline, and about `r fmt(abs(exact_10pct))` points lower per 10% relative increase in the level-log model. Region matters overall (joint F-test p `r ifelse(region_p < 0.001, '< 0.001', paste0('= ', fmt(region_p, 3)))`), driven mainly by the South, which scores about `r fmt(abs(b_log[['regionSouth']]), 0)` to `r fmt(abs(b_base[['regionSouth']]), 0)` points below the Midwest given the same GPA and participation.
+In both models, higher SAT participation is significantly associated with lower average scores: `r fmt(b_base[['sat_taker_percentage']])` points per percentage point in the baseline, and about `r fmt(abs(exact_10pct))` points lower per 10% relative increase in the level-log model. Region matters overall (joint F-test p `r fmt_p(region_p)` in the baseline; p `r fmt_p(region_p_log)` in the level-log model), driven mainly by the South, which scores about `r fmt(abs(b_log[['regionSouth']]), 0)` to `r fmt(abs(b_base[['regionSouth']]), 0)` points below the Midwest given the same GPA and participation.
 
 ### Residuals for both models
 
@@ -500,9 +507,9 @@ imp_second <- imp_labels[[names(rf_imp)[2]]]
 
 We compared models on held-out states using 5-fold cross-validation repeated 20 times on identical folds. We then added a random forest as our AI-supported extension, built with help from Claude Sonnet 5.5. Unlike the regressions, it assumes no specific form for participation.
 
-The forest had the highest held-out RMSE (`r fmt(cv_rmse[['Random forest']], 1)`), compared with `r fmt(cv_rmse[['log(participation)']], 1)` for the log model and `r fmt(cv_rmse[['Baseline (linear)']], 1)` for the baseline. The baseline had lower RMSE than the log model in `r fmt(20 * (1 - win_log_base), 0)` of the 20 repeats and lower than the forest in `r fmt(20 * (1 - win_rf_base), 0)`. Permutation importance ranked `r imp_first` first and `r imp_second` second. In @fig-pdp, the forest's predictions flatten at the extremes of participation, since trees cannot extrapolate, while the log model keeps declining. Both curves slope downward as participation rises.
+The forest had the highest held-out RMSE (`r fmt(cv_rmse[['Random forest']], 1)`), compared with `r fmt(cv_rmse[['log(participation)']], 1)` for the log model and `r fmt(cv_rmse[['Baseline (linear)']], 1)` for the baseline. The baseline had lower RMSE than the log model in `r fmt(20 * (1 - win_log_base), 0)` of the 20 repeats and lower than the forest in `r fmt(20 * (1 - win_rf_base), 0)`. Permutation importance ranked `r imp_first` first and `r imp_second` second. In @fig-pdp, the forest's predictions flatten at the extremes of participation because the predictions of the few states in that region get averaged together, while the log model keeps declining. Both curves slope downward as participation rises.
 
-We checked this work two ways. First, leave-one-out RMSE from our cross-validation code matched the exact hat-value formula for the baseline (both `r fmt(analytic_rmse)`), ruling out a bug in the loop. Second, the forest's out-of-bag RMSE (`r fmt(oob_rmse)`) was within about `r fmt(abs(cv_rmse[['Random forest']] - oob_rmse), 1)` points of its cross-validation RMSE (`r fmt(cv_rmse[['Random forest']])`), so the estimate is not an artifact of our folds. We did not tune the forest, and with 51 states even a tuned forest would be hard to evaluate.
+We checked this work two ways. First, leave-one-out RMSE from our cross-validation code matched the exact hat-value formula for the baseline (both `r fmt(analytic_rmse)`), ruling out a bug in the loop. Second, the forest's out-of-bag RMSE (`r fmt(oob_rmse)`) was within about `r fmt(abs(cv_rmse[['Random forest']] - oob_rmse), 1)` points of its cross-validation RMSE (`r fmt(cv_rmse[['Random forest']])`), so the estimate is unlikely to be an artifact of our folds. We did not tune the forest, and with 51 states even a tuned forest would be hard to evaluate.
 
 ## Conclusion
 
