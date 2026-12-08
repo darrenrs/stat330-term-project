@@ -1,13 +1,84 @@
 ---
 title: "AI Use"
 subtitle: "How we used AI in our project"
+author: "Thomas Clark, Darren Skidmore"
 ---
 
-## How AI Has Been Used So Far
+This is our work log for AI use in this project. Every claim and line of code in the final site is our responsibility. Items in [BRACKETS] must be filled in or deleted before submitting.
 
-AI (GPT-6.1 Sol) was used to scrape the percentage of 2015 graduating class students who took the SAT from each of the College Board's state reports, and it generated all the R code used in this project so far.
-(This was as of early-Nov 2026, I've used Opus 5.5 recently so I'll add that plus some prompts as well.)
+## Summary
 
-## Future
+| Use | AI system | Date | Where it appears |
+|---|---|---|---|
+| Scraping 2015 SAT participation from College Board state reports | GPT-6.1 Sol | Early Nov 2026 | `data/sat_participation_2015.csv` |
+| R code for data preparation, baseline model, log model, residual plots | GPT-6.1 Sol [and/or Claude Opus 5.5: keep only what is true] | [DATE] | `index.qmd` |
+| **Required extension:** random forest comparator and cross-validation | Claude Sonnet 5.5 | [DATE] | `index.qmd`, cross-validation and random forest section |
 
-Add the AI stuff as described in the project requirements. Includes the template prompt and any other substantial prompts.
+## Required extension
+
+**Selected extension:** a random forest compared with our course-based regression models on the same outcome, using repeated 5-fold cross-validation RMSE.
+
+**Why:** with 51 states, we wanted to know whether a flexible model could find nonlinear or interaction patterns in SAT participation that our linear and level-log models miss, and whether those patterns would improve held-out prediction.
+
+**Two planned checks (from the checkpoint):**
+
+1. Confirm our cross-validation code reproduces a known exact answer.
+2. Compare the forest's cross-validation error with an error estimate produced by a separate mechanism.
+
+## Prompts
+
+### Prompt 1: choosing the extension (November 30, Claude Sonnet 5.5)
+
+> I am creating a regression case study in R and Quarto. My question is: what are the associations between a U.S. state's average SAT mathematics score and its average mathematics GPA among SAT test-takers, its percentage of students in that year's graduating class who took the SAT, and its U.S. region? The response is average SAT math score (continuous), the main predictors are average math GPA, SAT participation percentage, and U.S. region, and my course-based core model is a multiple linear regression with all three. My main result so far is holding GPA and region fixed, each additional percentage point of SAT participation is associated with about 0.84 points lower average SAT math score (95% CI: -1.15 to -0.53); a one-unit higher average math GPA is associated with about 60.7 points higher (95% CI: 10.7 to 110.8); Southern states score about 32.5 points below Midwestern states; adjusted R² = 0.899 and training RMSE = 14.2 SAT points. I found this limitation or opportunity: the residuals versus fitted values show a mid-range wave, which suggests participation may not be linear; GPA and participation are strongly correlated across states (r = -0.88), so the GPA coefficient may be unstable; and I only have 51 states, so I am unsure how much model flexibility the data can support. I would like to test whether a flexible model that does not assume a functional form for participation predicts held-out states better. Suggest three feasible extensions that keep the core analysis connected to regression methods taught in my class. One option may be a model not taught in class used as a comparator. For each, explain how it strengthens the same research question, how its result would enter the final case study, the implementation steps, and two ways I could verify it. Do not choose for me.
+
+**Options the AI offered:**
+
+- **Option A:** let participation be curved within the linear-model framework (log, quadratic, and spline versions, compared with nested F-tests, AIC, and repeated-CV RMSE).
+- **Option B:** stress-test the collinearity between GPA and participation (VIFs, reduced models, bootstrap intervals, and optionally ridge or lasso).
+- **Option C:** a random forest as a flexible comparator not taught in class, evaluated against the regression models on the same repeated-CV folds, with a partial dependence plot.
+
+**What we chose and why:** We chose Option C, the random forest. It was the most direct test of our question about whether a model with no assumed functional form for participation predicts held-out states better, and it keeps the regression models as the interpretable core. We kept the CV setup shared across all models, as the AI suggested, and combined the log-participation model (our model-structure element) and the forest in one cross-validation section.
+
+### Prompt 2: implementation (November 30, Claude Sonnet 5.5)
+
+I chose Option C from your earlier answer: a random forest as a comparator against my course-based regression models. I'm working in R and Quarto. My data frame model_data has 51 rows (one per state or DC) and these columns: state_code, sat_math_score (response, numeric, 200–800 scale), average_math_gpa (numeric, 0–4), sat_taker_percentage (numeric, 0–100), and region (factor with Midwest, Northeast, South, West). My models are lm(sat_math_score ~ average_math_gpa + sat_taker_percentage + region) and a level-log version with log(sat_taker_percentage).
+
+I need R code that runs 5-fold cross-validation repeated 20 times, with the same fold assignments for the baseline, the log model and a ranger random forest (500 trees, same three predictors), and reports mean and SD of held-out RMSE for each model and then fits the forest on all 51 states and computes a partial dependence curve for participation to plot against the log model's curve.
+
+### Prompt 3: [e.g., partial dependence plot or verification, DATE]
+
+> [PASTE THE EXACT PROMPT]
+
+[Add or delete prompt entries so every substantive prompt is included. If you no longer have an early prompt's exact text, say it is summarized, not quoted.]
+
+### Earlier uses (data and baseline code, GPT-6.1 Sol, early Nov 2026)
+
+> [PASTE OR SUMMARIZE THE SCRAPING PROMPT AND THE MAIN CODE-GENERATION PROMPTS]
+
+## What we accepted, changed, and rejected
+
+**Accepted or changed**
+
+- We merged cross-validation and the forest into one section and used the same folds for every model in each repeat so the RMSEs are directly comparable.
+- [ADD MORE: e.g., which AI suggestions you kept as written and which you edited]
+
+**Rejected or corrected**
+
+- [ADD SPECIFIC EXAMPLES, e.g., a bug, wrong assumption, or suggestion you did not use, and what you did instead. If there truly were none, write "None."]
+
+## Verification
+
+We did not rely on another AI response. We ran two independent checks, both in `index.qmd`:
+
+1. **Known exact answer.** For a linear model, leave-one-out RMSE has a closed form using hat values. Our cross-validation code's leave-one-out RMSE for the baseline matched the formula ([VALUE] vs. [VALUE]), which rules out a bug in the cross-validation loop.
+2. **Separate mechanism.** The forest's out-of-bag RMSE ([VALUE]) was within about [DIFFERENCE] SAT points of its repeated-cross-validation RMSE ([VALUE]), so the estimate does not look like an artifact of our fold assignment.
+
+[OPTIONAL: any other check, such as the documentation page you consulted for `ranger`.]
+
+## Routine AI use
+
+[If AI was used for debugging, proofreading, or the proposal, list it here in one line each, e.g., "Proofreading of the conclusion with Claude, Dec 2026."]
+
+## Remaining limitation
+
+The forest was not tuned, and with only 51 states even a tuned forest would be hard to evaluate. The comparison is informative about whether flexibility helped here, but it is not strong evidence about forests versus regression in general.
