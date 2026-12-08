@@ -23,21 +23,19 @@ Our intended audience for this report is teachers, educational administrators, a
 
 ### Data and scope
 
-This study utilizes three sources:
+We combine SAT results and self-reported math GPA from the CORGIS School Scores dataset (College Board data, 2005–2015), each state's 2015 SAT participation rate from College Board state reports, and U.S. Census regions.
 
-- **CORGIS School Scores:** SAT results originally collected by the College Board, including average SAT mathematics scores and self-reported mathematics GPA. The dataset contains 577 observations and 99 variables across 2005–2015.
-- **College Board 2015 State Reports:** The percentage of each state's 2015 graduating class who took the SAT.
-- **U.S. Census regions:** Region classifications for the 50 states and District of Columbia.
+We used only 2015 observations to avoid treating repeated observations of the same state across years as independent. The observational unit is one state or DC, giving 51 complete observations. Puerto Rico and the U.S. Virgin Islands are excluded because the corresponding participation reports are unavailable. With 51 observations and six regression coefficients, the sample is small, which limits how much model flexibility the data can support. 
 
-We use only 2015 observations to avoid treating repeated observations of the same state across years as independent. The observational unit is one state or DC, giving 51 complete observations. Puerto Rico and the U.S. Virgin Islands are excluded because the corresponding participation reports are unavailable.
-
-The response is average SAT mathematics score. The predictors are average mathematics GPA among SAT test-takers, SAT participation percentage, and region. These are aggregate, observational data: associations between state averages do not establish effects on individual students or causal relationships.
+These are aggregate, observational data: associations between state averages do not establish effects on individual students or causal relationships. Average GPA is self-reported by test-takers, and test-takers are self-selected, so a state's participation rate also changes who is being averaged. 
 
 ```{r}
 #| label: prepare-data
 #| include: false
 
 library(tidyverse)
+library(ranger)
+library(lmtest)
 
 school_scores <- read_csv("data/school_scores.csv", show_col_types = FALSE)
 sat_participation <- read_csv(
@@ -84,6 +82,7 @@ stopifnot(
 ### Baseline model
 
 Our baseline is a multiple regression model with SAT math score (200-800) as the response. Its predictors are average math GPA among SAT test-takers (0.00-4.00), SAT participation percentage (0%-100%), and U.S. region (four categories with Midwest as the reference level.)
+Beyond this baseline, the analysis has three parts: a log transformation of participation, repeated cross-validation to compare models, and a random forest comparator implemented with AI assistance.
 
 ```{r}
 #| label: baseline-model
@@ -188,7 +187,7 @@ regression_table <- function(base_model, log_model) {
 
 ### Level-log model
 
-We also investigated how transforming participation to the log scale would affect the model. The rationale for this was based in our participation range spanning two orders of magnitude; a straight line might not describe the data as well as a log curve. A log transform lets each relative percent change in a predictor have the same change in the response. The average SAT math score remained linear.
+We also fit a level-log model because participation spans roughly two orders of magnitude, so a straight line may not describe its relationship with scores well. Only participation is logged. SAT math score stays on its original scale, so the coefficient on ln(participation) times ln(1.10) gives the change in SAT points for a 10% relative increase in participation.
 
 ```{r}
 #| label: log-model
@@ -249,11 +248,32 @@ cor_gpa_logpart <- cor(
   model_data$average_math_gpa,
   log(model_data$sat_taker_percentage)
 )
+
+b_base <- coef(sat_model)
+b_log <- coef(sat_model_log)
+ci_base <- confint(sat_model)
+ci_log <- confint(sat_model_log)
+gpa_range <- range(model_data$average_math_gpa)
+vif_gpa <- 1 / (1 - summary(lm(
+  average_math_gpa ~ sat_taker_percentage + region,
+  data = model_data
+))$r.squared)
+region_p <- anova(
+  update(sat_model, . ~ . - region),
+  sat_model
+)$`Pr(>F)`[2]
+rmse_train <- c(
+  base = sqrt(mean(resid(sat_model)^2)),
+  log = sqrt(mean(resid(sat_model_log)^2))
+)
+aic_vals <- c(base = AIC(sat_model), log = AIC(sat_model_log))
+
+fmt(gpa_range[2])
 ```
 
-For the baseline model, holding all other predictors constant, a one-unit increase in average math GPA is associated with an estimated average SAT math score increase of 60.74 [95% CI: 10.7, 110.8] points. For the level-log model it is associated with an estimated average SAT math score increase of 33.55 [95% CI: −32.1, 99.2] points; this interval includes zero, so the model cannot reliably distinguish that association from zero. The inconsistency in the GPA result is related to multicollinearity; GPA and participation are strongly correlated across states (r=`r fmt(cor_gpa_part)` between GPA and participation; r=`r fmt(cor_gpa_logpart)` between GPA and log participation), so these models have trouble separating their associations.
+For the baseline model, holding other predictors constant, a 0.1-point higher average math GPA is associated with an estimated `r fmt(0.1 * b_base[['average_math_gpa']])` points higher average SAT math score (95% CI: `r fmt(0.1 * ci_base['average_math_gpa', 1])` to `r fmt(0.1 * ci_base['average_math_gpa', 2])`). We scale by 0.1 because state GPAs span only `r fmt(gpa_range[1])` to `r fmt(gpa_range[2])`. In the level-log model the estimate falls to `r fmt(0.1 * b_log[['average_math_gpa']])` points (95% CI: `r fmt(0.1 * ci_log['average_math_gpa', 1])` to `r fmt(0.1 * ci_log['average_math_gpa', 2])`), an interval that includes zero. This instability is related to multicollinearity: GPA is strongly correlated with participation (r=`r fmt(cor_gpa_part)`) and with log participation (r=`r fmt(cor_gpa_logpart)`), and its variance inflation factor is `r fmt(vif_gpa, 1)`.
 
-For both models, holding all other predictors constant, a change in SAT participation rate regardless of transformation is found to have a significant negative association with average SAT math score: -0.84 points per percentage point in the baseline and about 2.4 points lower per 10% relative increase in the level-log model. The difference between West and Midwest decreased and lost significance when participation was transformed, because the baseline's straight line does not fit participation well. However, the difference between South and Midwest was significant in both models, with a Southern state scoring about 28-33 points lower than a Midwestern state given the same other predictors.
+In both models, higher SAT participation is significantly associated with lower average scores: `r fmt(b_base[['sat_taker_percentage']])` points per percentage point in the baseline, and about `r fmt(abs(exact_10pct))` points lower per 10% relative increase in the level-log model. Region matters overall (joint F-test p `r ifelse(region_p < 0.001, '< 0.001', paste0('= ', fmt(region_p, 3)))`), driven mainly by the South, which scores about `r fmt(abs(b_log[['regionSouth']]), 0)` to `r fmt(abs(b_base[['regionSouth']]), 0)` points below the Midwest given the same GPA and participation. The West–Midwest difference shrank from `r fmt(b_base[['regionWest']])` to `r fmt(b_log[['regionWest']])` points and lost significance after the transformation, possibly because a straight line fits participation poorly.
 
 ### Residuals for both models
 
@@ -286,14 +306,12 @@ bind_rows(
   labs(x = "Fitted SAT math score", y = "Residual")
 ```
 
-The log model removes the mid-range wave in the fitted vs. residual plot and shrinks the biggest residual, but adds a mild downward bend at the highest fitted values. It also makes the residuals closer to normal. In both models, Shapiro-Wilk was found to be non-significant at $\alpha=0.05$. The adjusted $R^2$ was nearly the same in both models. The training RMSE was better in baseline (14.16) than level-log (14.79), as well as the AIC (429.06 vs. 433.53).
+The log model removes the mid-range wave in the residuals and shrinks the largest residual (@fig-log-residuals), but adds a mild downward bend at the highest fitted values. Both models pass the normality and constant-variance checks (@tbl-models). Despite the better residual shape, the baseline has the lower training RMSE (`r fmt(rmse_train[['base']])` vs. `r fmt(rmse_train[['log']])`) and AIC (`r fmt(aic_vals[['base']], 1)` vs. `r fmt(aic_vals[['log']], 1)`), so we compare predictive performance next.
 
-### AI extension
+### Cross-validation and a random forest extension (AI extension)
 
 ```{r}
 #| label: cv-setup
-
-library(ranger)
 
 cv_preds <- function(k, reps, seed = 330) {
   set.seed(seed)
@@ -362,20 +380,6 @@ knitr::kable(
   digits = 2,
   col.names = c("Model", "Mean RMSE", "SD across repeats")
 )
-```
-
-```{r}
-#| label: cv-paired
-#| output: false
-
-# In how many of the 20 repeats does the forest beat the baseline?
-cv_by_rep |>
-  pivot_wider(names_from = model, values_from = rmse) |>
-  summarize(
-    forest_beats_baseline = mean(`Random forest` < `Baseline (linear)`),
-    forest_beats_log = mean(`Random forest` < `log(participation)`),
-    log_beats_baseline = mean(`log(participation)` < `Baseline (linear)`)
-  )
 ```
 
 ```{r}
@@ -479,21 +483,35 @@ sort(rf_full$variable.importance, decreasing = TRUE)
 # Values cited in the text below, so the prose always matches the rendered results.
 cv_rmse <- setNames(cv_summary$mean_rmse, cv_summary$model)
 oob_rmse <- sqrt(rf_full$prediction.error)
+
+paired <- cv_by_rep |>
+  pivot_wider(names_from = model, values_from = rmse)
+win_log_base <- mean(paired$`log(participation)` < paired$`Baseline (linear)`)
+win_rf_base <- mean(paired$`Random forest` < paired$`Baseline (linear)`)
+
+imp_labels <- c(
+  sat_taker_percentage = "SAT participation",
+  average_math_gpa = "average math GPA",
+  region = "region"
+)
+rf_imp <- sort(rf_full$variable.importance, decreasing = TRUE)
+imp_first <- imp_labels[[names(rf_imp)[1]]]
+imp_second <- imp_labels[[names(rf_imp)[2]]]
 ```
 
-We used Claude Sonnet 5.5 to help implement a random forest as a comparison model. Our regression models assume a specific form for participation, while a forest can find nonlinear or interaction patterns without assuming one. We evaluated it against the baseline and log models on the same repeated CV folds.
+To compare models on states they were not fit to, we ran 5-fold cross-validation repeated 20 times, using the same folds for every model. We then added a random forest as our AI-supported extension, using Claude Sonnet 5.5 to help implement it. Unlike our regression models, a forest does not assume a specific form for participation and can find nonlinear or interaction patterns.
 
-From this we found that the forest had the highest held-out RMSE (`r fmt(cv_rmse[['Random forest']], 1)`), compared with `r fmt(cv_rmse[['log(participation)']], 1)` for the log model and `r fmt(cv_rmse[['Baseline (linear)']], 1)` for the baseline. The gaps are modest, about 1 to 2 points, showing that a more flexible model did not improve prediction for held-out states. The above chart shows that the predicted average SAT mathematics score for a random forest model has a more compressed range than the log model; this shows that it is less sensitive to changes at the periphery of SAT participation % but its higher RMSE means that it predicts states less accurately than the log model.
+The forest had the highest held-out RMSE (`r fmt(cv_rmse[['Random forest']], 1)`), compared with `r fmt(cv_rmse[['log(participation)']], 1)` for the log model and `r fmt(cv_rmse[['Baseline (linear)']], 1)` for the baseline. The baseline had lower RMSE than the log model in `r fmt(20 * (1 - win_log_base), 0)` of the 20 repeats and lower than the forest in `r fmt(20 * (1 - win_rf_base), 0)`. Permutation importance ranked `r imp_first` first and `r imp_second` second. In @fig-pdp, the forest's predictions flatten at the extremes of participation, as expected because trees cannot extrapolate beyond their training data, while the log model keeps declining. Both curves slope downward as participation rises.
 
-We checked this work in two ways. First, leave-one-out RMSE from our cross-validation code matched the exact hat-value formula for the baseline (both `r fmt(analytic_rmse)`). Second, the forest's out-of-bag RMSE (`r fmt(oob_rmse)`) was similar to its cross-validation RMSE (`r fmt(cv_rmse[['Random forest']])`). With only 51 states, the sample is small for a flexible model.
+We checked this work in two ways. First, leave-one-out RMSE from our cross-validation code matched the exact hat-value formula for the baseline (both `r fmt(analytic_rmse)`), which rules out a bug in the cross-validation loop. Second, the forest's out-of-bag RMSE (`r fmt(oob_rmse)`), computed by a separate mechanism, was within about `r fmt(abs(cv_rmse[['Random forest']] - oob_rmse), 1)` points of its cross-validation RMSE (`r fmt(cv_rmse[['Random forest']])`), so the cross-validation estimate does not look like an artifact of our fold assignment. We did not tune the forest, and with 51 states even a tuned forest would be hard to evaluate.
 
 ## Conclusion
 
-We found that the linear model best described the associations between the predictors and the score. The linear model shows that holding all other predictors constant, an increase in a state's average math GPA is associated with an increase in a state's average SAT mathematics score. We also found that holding all other predictors constant, a decrease in a state's SAT participation rate is associated with an increase in a state's average SAT mathematics score.
+Higher SAT participation is the clearest correlate of lower state average SAT math scores. Holding GPA and region fixed, each additional percentage point of participation is associated with a `r fmt(abs(b_base[['sat_taker_percentage']]))`-point lower average score in the baseline, and the log model agrees on direction, with about `r fmt(abs(exact_10pct))` points lower per 10% relative increase. Southern states score roughly `r fmt(abs(b_log[['regionSouth']]), 0)` to `r fmt(abs(b_base[['regionSouth']]), 0)` points below Midwestern states with similar GPA and participation. GPA is positively associated with scores in the baseline, but the association is not robust: its interval includes zero once participation is logged, likely reflecting its strong collinearity with participation.
 
-The limitations of this study are that we only had 51 observations to work with; we did not use other years because that would not be independent, but further work could involve a longitudinal study. We also encountered the confidence intervals shifting between including positive and negative ranges due to sensitivity of specification.
+The linear baseline predicted held-out states best (repeated-CV RMSE `r fmt(cv_rmse[['Baseline (linear)']], 1)` vs. `r fmt(cv_rmse[['log(participation)']], 1)` for the log model and `r fmt(cv_rmse[['Random forest']], 1)` for the random forest), so extra flexibility did not help with 51 states, though the forest also ranked participation as the most important predictor. For educators and policymakers, the lesson is that raw state SAT averages should not be used to rank states or judge schools without accounting for participation.
 
-[This isn't complete yet, but honestly my brain is fried so I'm done.]
+These conclusions have limits. We have only 51 observations from a single year, and the data are aggregate and observational, so they say nothing about individual students or causes. GPA is self-reported, test-takers are self-selected, and the GPA result changes with model specification. Future work could use several years of data or student-level records.
 
 ## Appendix: data and code
 
@@ -502,3 +520,4 @@ The limitations of this study are that we only had 51 observations to work with;
 - **Regions:** U.S. Census Bureau, [Census Regions and Divisions of the United States](https://www2.census.gov/geo/pdfs/maps-data/maps/reference/us_regdiv.pdf). Local file: `data/us_census_regions.csv`.
 - **Code:** [Project repository](https://github.com/darrenrs/stat330-term-project). The executable analysis is in `index.qmd`.
 - **Project records:** [Original proposal](proposal.qmd) and [AI-use record](ai-use.qmd).
+- **Packages:** tidyverse, ranger, and lmtest, run with `r R.version.string`.
