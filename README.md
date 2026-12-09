@@ -8,10 +8,8 @@ Website: https://darrenrs.github.io/stat330-term-project/
 
 - `index.qmd`: main case study and analysis (the site homepage).
 - `ai-use.qmd`: AI-use and independent-verification record.
-- `proposal.qmd`: original proposal.
 
-`_quarto.yml` explicitly selects these three pages for rendering. The older
-`portfolio/` directory is retained as reference material and is not rendered.
+`_quarto.yml` explicitly selects these two pages for rendering.
 
 ## Local preview
 
@@ -19,7 +17,7 @@ The CI build uses R 4.6.1 and Quarto 1.10.19. Install the R dependencies once:
 
 ```r
 install.packages(c(
-  "knitr", "rmarkdown", "scales", "tidyverse", "usmap", "lmtest", "ranger"
+  "knitr", "rmarkdown", "scales", "tidyverse", "lmtest", "ranger"
 ))
 ```
 
@@ -37,7 +35,7 @@ files, data, and configuration; generated HTML and site libraries are not tracke
 
 `.github/workflows/pages.yml` installs R, the required R packages and their system
 dependencies, and Quarto. It executes the analysis, renders the website, verifies
-that the three output pages exist, and uploads the rendered `docs/` as an Actions
+that the two output pages exist, and uploads the rendered `docs/` as an Actions
 artifact. It does not commit generated files or use a publication branch.
 
 - Pull requests targeting `main` build the website without deploying.

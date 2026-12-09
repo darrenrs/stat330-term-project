@@ -3,7 +3,6 @@ project:
   output-dir: docs
   render:
     - index.qmd
-    - proposal.qmd
     - ai-use.qmd
 
 website:
@@ -14,8 +13,6 @@ website:
         text: Main Study
       - href: ai-use.qmd
         text: AI Use
-      - href: proposal.qmd
-        text: Proposal
 
 format:
   html:

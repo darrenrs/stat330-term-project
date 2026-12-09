@@ -525,5 +525,5 @@ These conclusions have limits: only 51 observations from one year; aggregate obs
 - **SAT participation:** College Board (2015), State Reports. Local file: `data/sat_participation_2015.csv`; its `source_url` column identifies the report used for each state. [Example: Alaska's report](https://secure-media.collegeboard.org/digitalServices/pdf/cbpr/CBPR_StateReports_2015_AK.pdf).
 - **Regions:** U.S. Census Bureau, [Census Regions and Divisions of the United States](https://www2.census.gov/geo/pdfs/maps-data/maps/reference/us_regdiv.pdf). Local file: `data/us_census_regions.csv`.
 - **Code:** [Project repository](https://github.com/darrenrs/stat330-term-project). The executable analysis is in `index.qmd`.
-- **Project records:** [Original proposal](proposal.qmd) and [AI-use record](ai-use.qmd).
+- **Project records:** [AI-use record](ai-use.qmd).
 - **Packages:** tidyverse, ranger, and lmtest, run with `r R.version.string`.
