@@ -4,7 +4,7 @@ subtitle: "How we used AI in our project"
 author: "Thomas Clark, Darren Skidmore"
 ---
 
-This is our work log for AI use in this project. Every claim and line of code in the final site is our responsibility. Items in [BRACKETS] must be filled in or deleted before submitting.
+This is our work log for AI use in this project. Every claim and line of code in the final site is our responsibility.
 
 ## Summary
 
@@ -42,9 +42,9 @@ This is our work log for AI use in this project. Every claim and line of code in
 
 ### Prompt 2: implementation (November 30, Claude Sonnet 5.5)
 
-I chose Option C from your earlier answer: a random forest as a comparator against my course-based regression models. I'm working in R and Quarto. My data frame model_data has 51 rows (one per state or DC) and these columns: state_code, sat_math_score (response, numeric, 200–800 scale), average_math_gpa (numeric, 0–4), sat_taker_percentage (numeric, 0–100), and region (factor with Midwest, Northeast, South, West). My models are lm(sat_math_score ~ average_math_gpa + sat_taker_percentage + region) and a level-log version with log(sat_taker_percentage).
+> I chose Option C from your earlier answer: a random forest as a comparator against my course-based regression models. I'm working in R and Quarto. My data frame model_data has 51 rows (one per state or DC) and these columns: state_code, sat_math_score (response, numeric, 200–800 scale), average_math_gpa (numeric, 0–4), sat_taker_percentage (numeric, 0–100), and region (factor with Midwest, Northeast, South, West). My models are lm(sat_math_score ~ average_math_gpa + sat_taker_percentage + region) and a level-log version with log(sat_taker_percentage).
 
-I need R code that runs 5-fold cross-validation repeated 20 times, with the same fold assignments for the baseline, the log model and a ranger random forest (500 trees, same three predictors), and reports mean and SD of held-out RMSE for each model and then fits the forest on all 51 states and computes a partial dependence curve for participation to plot against the log model's curve.
+> I need R code that runs 5-fold cross-validation repeated 20 times, with the same fold assignments for the baseline, the log model and a ranger random forest (500 trees, same three predictors), and reports mean and SD of held-out RMSE for each model and then fits the forest on all 51 states and computes a partial dependence curve for participation to plot against the log model's curve.
 
 ### Prompt 3: initially building our case study from our project proposal (November 5, GPT-6.1 Sol)
 
@@ -74,8 +74,8 @@ This prompt caused me to choose to use GitHub Actions for deployment instead of 
 
 We did not rely on another AI response. We ran two independent checks, both in `index.qmd`:
 
-1. **Known exact answer.** For a linear model, leave-one-out RMSE has a closed form using hat values. Our cross-validation code's leave-one-out RMSE for the baseline matched the formula ([VALUE] vs. [VALUE]), which rules out a bug in the cross-validation loop.
-2. **Separate mechanism.** The forest's out-of-bag RMSE ([VALUE]) was within about [DIFFERENCE] SAT points of its repeated-cross-validation RMSE ([VALUE]), so the estimate is unlikely to be an artifact of our fold assignment.
+1. **Known exact answer.** For a linear model, leave-one-out RMSE has a closed form using hat values. Our cross-validation code's leave-one-out RMSE for the baseline matched the formula (16.41 (CV code) vs. 16.41 (formula)), which rules out a bug in the cross-validation loop.
+2. **Separate mechanism.** The forest's out-of-bag RMSE (17.58) was within about 0.75 SAT points of its repeated-cross-validation RMSE (18.33), so the 0.75 difference is less than one SD across repeats (0.83), so the two estimates agree within noise.
 
 [OPTIONAL: any other check, such as the documentation page you consulted for `ranger`.]
 
