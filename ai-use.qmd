@@ -23,12 +23,11 @@ This is our work log for AI use in this project. Every claim and line of code in
 
 **Why:** with 51 states, we wanted to know whether a flexible model could find nonlinear or interaction patterns in SAT participation that our linear and level-log models miss, and whether those patterns would improve held-out prediction.
 
-**Two planned checks (from the checkpoint):**
-
-1. Confirm our cross-validation code reproduces a known exact answer.
-2. Compare the forest's cross-validation error with an error estimate produced by a separate mechanism.
-
 ## Prompts
+
+### Prompt 0: scraping the SAT participation data (2026-10-22, GPT-6.1 Sol)
+
+I (Darren) could not find the original prompt, but it came about after initially exploring the data, remembering the association between SAT score and participation rate from seeing it discussed online before, and realizing that we would need to include it for the project to make sense. After determining that the data could be found online and manually checking a few values, I had Codex write a script to scrape the data and save it to a CSV.
 
 ### Prompt 1: building the case study page (2026-11-05, GPT-6.1 Sol)
 
@@ -42,7 +41,7 @@ This prompt ended up creating what became our main `index.qmd` page, from the pr
 
 We accepted this advice and deploy with GitHub Actions instead of a committed `docs/` folder. This differs from the starter instructions, so we asked Dr. White, who approved it.
 
-## Prompt 3: choosing the model-structure method (2026-11-30, Claude Sonnet 5.5)
+### Prompt 3: choosing the model-structure method (2026-11-30, Claude Sonnet 5.5)
 
 > of the examples which do you recommend. here is a reminder of what they are: Interactions, transformations, splines, with interpretation
 > which specifically makes most sense based on our data
@@ -82,7 +81,7 @@ Claude returned code for the cross-validation, the forest, and the partial depen
 
 - Claude's first log-model code used `log2` (effect per doubling). After sharing our in-class analysis, we switched to the natural log with the level-log interpretation for a 10% increase, as taught in class.
 - Claude's first comparison table labeled the residual standard error (`sigma`: 15.07 vs. 15.75) as "RMSE." We replaced it with training RMSE computed directly from the residuals (14.16 vs. 14.79).
-- We did not use an interaction or spline (Prompt 3) or Options A and B (Prompt 8).
+- We did not use an interaction or spline (Prompt 3) or Options A and B (Prompt 4).
 
 ## Verification
 
@@ -95,6 +94,7 @@ We did not rely on another AI response. We ran two independent checks, both in `
 
 - Git, GitHub, and Positron workflow help (committing, pulling, merge differences): Claude Sonnet 5.5, 2026-11-30 to 2026-12-03.
 - Review of this page and the final-project requirements: Claude Opus 5.5 and Claude Sonnet 5.5, 2026-12-01 to 2026-12-08.
+- Minor code and formatting changes, including converting static numbers to inline R, merging tables, and adding formatting helpers: Claude Opus 5.5, 2026-12-01 to 2026-12-08.
 
 ## Remaining limitation
 
