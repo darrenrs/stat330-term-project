@@ -4,16 +4,18 @@ subtitle: "How we used AI in our project"
 author: "Thomas Clark, Darren Skidmore"
 ---
 
-This is our work log for AI use in this project. Every claim and line of code in the final site is our responsibility.
+This is our work log for AI use in this project. Every claim and line of code in the final site is our responsibility. The AI-supported extension is the random forest comparator in the cross-validation section of the main study.
 
 ## Summary
 
 | Use | AI system | Date | Where it appears |
 |---|---|---|---|
 | Scraping 2015 SAT participation from College Board state reports | GPT-6.1 Sol | 2026-10-22 | `data/sat_participation_2015.csv` |
-| R code for data preparation, baseline model, log model, residual plots | GPT-6.1 Sol, Claude Sonnet 5.5 | 2026-11-05; 2026-11-30 | `index.qmd` |
-| **Required extension:** random forest comparator and cross-validation | Claude Sonnet 5.5 | 2026-11-30 | `index.qmd`, cross-validation and random forest section |
-| Validation of requirements/rubric | Claude Opus 5.5 | 2026-12-01--2026-12-08 | All |
+| Building the case-study page from our proposal; GitHub Actions deployment advice | GPT-6.1 Sol | 2026-11-05 | `index.qmd`, deployment workflow |
+| R code for data preparation, baseline model, residual plots | GPT-6.1 Sol | 2026-11-05 | `index.qmd` |
+| Choice of model-structure method, log-model code, interpretation outline | Claude Sonnet 5.5 | 2026-11-30 to 2026-12-03 | `index.qmd`, level-log model section |
+| **Required extension:** random forest comparator, cross-validation code, verification ideas | Claude Sonnet 5.5 | 2026-11-30 to 2026-12-03 | `index.qmd`, cross-validation and random forest section |
+| Review of requirements and rubric | Claude Opus 5.5, Claude Sonnet 5.5 | 2026-12-01 to 2026-12-08 | All pages |
 
 ## Required extension
 
@@ -28,7 +30,26 @@ This is our work log for AI use in this project. Every claim and line of code in
 
 ## Prompts
 
-### Prompt 1: choosing the extension (November 30, Claude Sonnet 5.5)
+### Prompt 1: building the case study page (2026-11-05, GPT-6.1 Sol)
+
+> I will be working on the Case Study page. Can you construct it entirely based on our prose, or should I write it manually?
+
+This prompt ended up creating what became our main `index.qmd` page, from the prose I had already written in our proposal. It created a template for the project page using our proposal, which we then significantly adapted to our needs as we actually did the project.
+
+### Prompt 2: GitHub actions (2026-11-05, GPT-6.1 Sol)
+
+> When we both push, it will cause changes in the docs that could result in Merge Conflicts. I am already not wanting to have docs be directly committed - ideally it should be built and rendered in the backend. What do you think?
+
+We accepted this advice and deploy with GitHub Actions instead of a committed `docs/` folder. This differs from the starter instructions, so we asked Dr. White, who approved it.
+
+## Prompt 3: choosing the model-structure method (2026-11-30, Claude Sonnet 5.5)
+
+> of the examples which do you recommend. here is a reminder of what they are: Interactions, transformations, splines, with interpretation
+> which specifically makes most sense based on our data
+
+Claude recommended the log transformation of participation over an interaction or a spline (fewer parameters for 51 states, easy to interpret). We followed that.
+
+### Prompt 4: choosing the extension (2026-11-30, Claude Sonnet 5.5)
 
 > I am creating a regression case study in R and Quarto. My question is: what are the associations between a U.S. state's average SAT mathematics score and its average mathematics GPA among SAT test-takers, its percentage of students in that year's graduating class who took the SAT, and its U.S. region? The response is average SAT math score (continuous), the main predictors are average math GPA, SAT participation percentage, and U.S. region, and my course-based core model is a multiple linear regression with all three. My main result so far is holding GPA and region fixed, each additional percentage point of SAT participation is associated with about 0.84 points lower average SAT math score (95% CI: -1.15 to -0.53); a one-unit higher average math GPA is associated with about 60.7 points higher (95% CI: 10.7 to 110.8); Southern states score about 32.5 points below Midwestern states; adjusted R² = 0.899 and training RMSE = 14.2 SAT points. I found this limitation or opportunity: the residuals versus fitted values show a mid-range wave, which suggests participation may not be linear; GPA and participation are strongly correlated across states (r = -0.88), so the GPA coefficient may be unstable; and I only have 51 states, so I am unsure how much model flexibility the data can support. I would like to test whether a flexible model that does not assume a functional form for participation predicts held-out states better. Suggest three feasible extensions that keep the core analysis connected to regression methods taught in my class. One option may be a model not taught in class used as a comparator. For each, explain how it strengthens the same research question, how its result would enter the final case study, the implementation steps, and two ways I could verify it. Do not choose for me.
 
@@ -40,23 +61,13 @@ This is our work log for AI use in this project. Every claim and line of code in
 
 **What we chose and why:** We chose Option C, the random forest. It was the most direct test of our question about whether a model with no assumed functional form for participation predicts held-out states better, and it keeps the regression models as the interpretable core. We kept the CV setup shared across all models, as the AI suggested, and combined the log-participation model (our model-structure element) and the forest in one cross-validation section.
 
-### Prompt 2: implementation (November 30, Claude Sonnet 5.5)
+### Prompt 5: implementation (2026-11-30, Claude Sonnet 5.5)
 
 > I chose Option C from your earlier answer: a random forest as a comparator against my course-based regression models. I'm working in R and Quarto. My data frame model_data has 51 rows (one per state or DC) and these columns: state_code, sat_math_score (response, numeric, 200–800 scale), average_math_gpa (numeric, 0–4), sat_taker_percentage (numeric, 0–100), and region (factor with Midwest, Northeast, South, West). My models are lm(sat_math_score ~ average_math_gpa + sat_taker_percentage + region) and a level-log version with log(sat_taker_percentage).
 
 > I need R code that runs 5-fold cross-validation repeated 20 times, with the same fold assignments for the baseline, the log model and a ranger random forest (500 trees, same three predictors), and reports mean and SD of held-out RMSE for each model and then fits the forest on all 51 states and computes a partial dependence curve for participation to plot against the log model's curve.
 
-### Prompt 3: initially building our case study from our project proposal (November 5, GPT-6.1 Sol)
-
-> I will be working on the Case Study page. Can you construct it entirely based on our prose, or should I write it manually?
-
-This prompt ended up creating what became our main `index.qmd` page, from the prose I had already written in our proposal. It created a template for the project page using our proposal, which we then significantly adapted to our needs as we actually did the project.
-
-### Prompt 4: adding GitHub actions (November 5, GPT-6.1 Sol)
-
-> When we both push, it will cause changes in the docs that could result in Merge Conflicts. I am already not wanting to have docs be directly committed - ideally it should be built and rendered in the backend. What do you think?
-
-This prompt caused me to choose to use GitHub Actions for deployment instead of a statically built `docs/` folder. It technically went against the rubric, so I talked to Dr. White and he allowed us to use GitHub Actions.
+Claude returned code for the cross-validation, the forest, and the partial dependence curve. We ran it, merged it with our earlier cross-validation, and added the two checks below.
 
 ## What we accepted, changed, and rejected
 
@@ -65,23 +76,25 @@ This prompt caused me to choose to use GitHub Actions for deployment instead of 
 - We merged cross-validation and the forest into one section and used the same folds for every model in each repeat so the RMSEs are directly comparable.
 - We accepted the decision to use GitHub Actions instead of static content in `docs/` for deployment.
 - We changed the original layout of the diagrams and tables; more than four had been generated, and we needed to combine some to stay within four.
+- We followed Claude's recommendation of the log transformation and of the forest, but made the final decisions ourselves after reviewing the output.
 
 **Rejected or corrected**
 
-- ...
+- Claude's first log-model code used `log2` (effect per doubling). After sharing our in-class analysis, we switched to the natural log with the level-log interpretation for a 10% increase, as taught in class.
+- Claude's first comparison table labeled the residual standard error (`sigma`: 15.07 vs. 15.75) as "RMSE." We replaced it with training RMSE computed directly from the residuals (14.16 vs. 14.79).
+- We did not use an interaction or spline (Prompt 3) or Options A and B (Prompt 8).
 
 ## Verification
 
 We did not rely on another AI response. We ran two independent checks, both in `index.qmd`:
 
 1. **Known exact answer.** For a linear model, leave-one-out RMSE has a closed form using hat values. Our cross-validation code's leave-one-out RMSE for the baseline matched the formula (16.41 (CV code) vs. 16.41 (formula)), which rules out a bug in the cross-validation loop.
-2. **Separate mechanism.** The forest's out-of-bag RMSE (17.58) was within about 0.75 SAT points of its repeated-cross-validation RMSE (18.33), so the 0.75 difference is less than one SD across repeats (0.83), so the two estimates agree within noise.
-
-[OPTIONAL: any other check, such as the documentation page you consulted for `ranger`.]
+2. **Separate mechanism.** The forest's out-of-bag RMSE from `ranger` (17.58) was 0.75 SAT points below its repeated-cross-validation RMSE (18.33), a bit less than the SD across repeats (0.83). The two estimates are in the same range, and both put the forest behind the baseline's cross-validation RMSE (16.69).
 
 ## Routine AI use
 
-[If AI was used for debugging, proofreading, or the proposal, list it here in one line each, e.g., "Proofreading of the conclusion with Claude, Dec 2026."]
+- Git, GitHub, and Positron workflow help (committing, pulling, merge differences): Claude Sonnet 5.5, 2026-11-30 to 2026-12-03.
+- Review of this page and the final-project requirements: Claude Opus 5.5 and Claude Sonnet 5.5, 2026-12-01 to 2026-12-08.
 
 ## Remaining limitation
 
